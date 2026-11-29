@@ -11,14 +11,20 @@ spec:
     metadata:
       labels:
         app: otus-health-checker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8001"
     spec:
       containers:
         - name: health-checker
-          image: genatsvale/otus-health-checker:hw3
+          image: genatsvale/otus-health-checker:hw4-alerts-demo
           ports:
             - name: http
               containerPort: 8000
+            - name: management
+              containerPort: 8001
           readinessProbe:
             httpGet:
-              path: /health
-              port: http
+              path: /actuator/health/readiness
+              port: management
