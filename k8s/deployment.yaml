@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: health-checker
-          image: genatsvale/otus-health-checker:hw4
+          image: genatsvale/otus-health-checker:hw4-alerts-demo
           ports:
             - name: http
               containerPort: 8000
