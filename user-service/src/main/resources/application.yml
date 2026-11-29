@@ -1,0 +1,54 @@
+spring:
+  main:
+    banner-mode: 'off'
+  h2:
+    console:
+      enabled: true
+  aot:
+    enabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  datasource:
+    password: ${DB_PASSWORD:}
+    username: ${DB_USERNAME:sa}
+    url: ${DB_URL:jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}
+  application:
+    name: user-service
+
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      add:
+        service: ${spring.application.name}
+
+management:
+  endpoints:
+    health:
+      show-details: always
+    web.exposure.include: health,prometheus,info
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram.http.server.requests: true
+      slo:
+        http.server.requests: 10ms, 50ms, 100ms, 200ms, 300ms, 400ms, 500ms, 600ms, 800ms
+
+---
+spring:
+  config:
+    activate:
+      on-profile: migrations
+  main:
+    web-application-type: none
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
