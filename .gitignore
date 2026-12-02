@@ -1,6 +1,7 @@
 # Compiled class file
 *.class
 /user-service/target/
+/bff/target/
 
 # Log file
 *.log

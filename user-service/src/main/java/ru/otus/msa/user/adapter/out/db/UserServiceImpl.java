@@ -4,8 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,19 +38,8 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
 
     @Override
-    public Page<User> getAll() {
-        return new PageImpl<>(userRepository.findAll());
-    }
-
-    @Override
     public Optional<User> getById(UUID id) {
         return userRepository.findById(id);
-    }
-
-    @Override
-    @Transactional
-    public User create(UserDto createUserRequest) {
-        return saveProfile(registerUserMapper.map(createUserRequest));
     }
 
     @Override
@@ -60,7 +47,7 @@ public class UserServiceImpl implements UserService {
     public UUID register(RegisterUserRequest request) {
         String username = request.getUsername().toLowerCase(Locale.ROOT);
         String passwordHash = passwordEncoder.encode(request.getPassword());
-        User user = saveProfile(registerUserMapper.map(request));
+        User user = userRepository.save(registerUserMapper.map(request));
         try {
             userCredentialsRepository.saveAndFlush(new UserCredentials(user, username, passwordHash));
         } catch (DataIntegrityViolationException exception) {
@@ -69,6 +56,7 @@ public class UserServiceImpl implements UserService {
             }
             throw exception;
         }
+        logAfterCommit("user_created", user.getId(), "User created");
         return user.getId();
     }
 
@@ -83,24 +71,6 @@ public class UserServiceImpl implements UserService {
             logAfterCommit("user_updated", id, "User updated");
             return user;
         });
-    }
-
-    @Override
-    @Transactional
-    public User delete(UUID id) {
-        User user = userRepository.findById(id)
-                .orElse(null);
-        if (user != null) {
-            userRepository.delete(user);
-            logAfterCommit("user_deleted", id, "User deleted");
-        }
-        return user;
-    }
-
-    private User saveProfile(User user) {
-        User savedUser = userRepository.save(user);
-        logAfterCommit("user_created", savedUser.getId(), "User created");
-        return savedUser;
     }
 
     private boolean isUsernameConflict(DataIntegrityViolationException exception) {

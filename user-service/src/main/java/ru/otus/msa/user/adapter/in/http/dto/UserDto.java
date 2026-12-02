@@ -13,7 +13,7 @@ import lombok.Data;
 @JsonSerialize
 public class UserDto {
     @Email
-    @Size(max = 255)
+    @Size(min = 1, max = 255)
     private String email;
 
     @NotBlank
@@ -26,6 +26,4 @@ public class UserDto {
 
     @NotNull
     private Boolean gender;
-
-    private String password;
 }
