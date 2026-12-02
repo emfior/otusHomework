@@ -1,0 +1,189 @@
+{
+  "info": {
+    "name": "HW6 User Service CRUD",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://arch.homework"
+    }
+  ],
+  "item": [
+    {
+      "name": "Создать пользователя",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset('userId');",
+              "const runId = pm.variables.replaceIn('{{$guid}}');",
+              "pm.collectionVariables.set('email', 'hw6-' + runId + '@example.test');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Ответ содержит UUID и переданные данные', function () {",
+              "    const user = pm.response.json();",
+              "    pm.expect(user.id).to.match(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);",
+              "    pm.expect(user).to.include(JSON.parse(pm.variables.replaceIn(pm.request.body.raw)));",
+              "    pm.collectionVariables.set('userId', user.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"firstName\": \"Ada\",\n  \"lastName\": \"Lovelace\",\n  \"gender\": true\n}",
+          "options": {"raw": {"language": "json"}}
+        },
+        "url": "{{baseUrl}}/user-service/api/users"
+      }
+    },
+    {
+      "name": "Получить пользователя",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Сохранены исходные данные', function () {",
+              "    pm.expect(pm.response.json()).to.include({",
+              "        id: pm.collectionVariables.get('userId'),",
+              "        email: pm.collectionVariables.get('email'),",
+              "        firstName: 'Ada',",
+              "        lastName: 'Lovelace',",
+              "        gender: true",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/user-service/api/users/{{userId}}"
+      }
+    },
+    {
+      "name": "Обновить пользователя",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Ответ содержит тот же UUID и новые данные', function () {",
+              "    const user = pm.response.json();",
+              "    pm.expect(user.id).to.equal(pm.collectionVariables.get('userId'));",
+              "    pm.expect(user).to.include(JSON.parse(pm.variables.replaceIn(pm.request.body.raw)));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"firstName\": \"Grace\",\n  \"lastName\": \"Hopper\",\n  \"gender\": false\n}",
+          "options": {"raw": {"language": "json"}}
+        },
+        "url": "{{baseUrl}}/user-service/api/users/{{userId}}"
+      }
+    },
+    {
+      "name": "Получить обновлённого пользователя",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Сохранены обновлённые данные', function () {",
+              "    pm.expect(pm.response.json()).to.include({",
+              "        id: pm.collectionVariables.get('userId'),",
+              "        email: pm.collectionVariables.get('email'),",
+              "        firstName: 'Grace',",
+              "        lastName: 'Hopper',",
+              "        gender: false",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/user-service/api/users/{{userId}}"
+      }
+    },
+    {
+      "name": "Удалить пользователя",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Удалён пользователь с сохранённым UUID', function () {",
+              "    pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get('userId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/user-service/api/users/{{userId}}"
+      }
+    },
+    {
+      "name": "Проверить удаление",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404 после удаления', function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/user-service/api/users/{{userId}}"
+      }
+    }
+  ]
+}

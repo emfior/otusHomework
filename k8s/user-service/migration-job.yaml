@@ -13,7 +13,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: user-service
-          image: otus/user-service:hw5
+          image: otus/user-service:hw6
           imagePullPolicy: Never
           envFrom:
             - configMapRef:
