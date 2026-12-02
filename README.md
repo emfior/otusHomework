@@ -24,9 +24,9 @@ kubectl --context hw6 apply -f k8s/namespaces.yaml
 minikube -p hw6 image load user-service/target/jib-image-hw6.tar
 ```
 
-### PostgreSQL и миграции
+### PostgreSQL
 
-Создайте Secret один раз при первой установке и установите PostgreSQL из Helm-чарта. Дождитесь завершения миграций перед запуском приложения.
+Создайте Secret один раз при первой установке и установите PostgreSQL из Helm-чарта.
 
 ```bash
 kubectl --context hw6 -n otus-msa create secret generic user-service-db \
@@ -36,13 +36,20 @@ helm upgrade --install user-service-postgres postgres \
   --repo https://groundhog2k.github.io/helm-charts/ --version 1.5.13 \
   --kube-context hw6 --namespace otus-msa \
   -f helm/postgres/values.yaml --wait --timeout 10m
+```
+
+После установки PostgreSQL выберите один из двух способов запуска приложения.
+
+### Приложение из манифестов
+
+Примените ConfigMap и Liquibase Job.
+
+```bash
 kubectl --context hw6 apply -f k8s/user-service/configmap.yaml
 kubectl --context hw6 apply -f k8s/user-service/migration-job.yaml
 kubectl --context hw6 -n otus-msa wait --for=condition=complete \
   job/user-service-migrations --timeout=5m
 ```
-
-### Приложение и Ingress
 
 После успешного завершения Job примените Deployment, Service и Ingress.
 
@@ -51,6 +58,19 @@ kubectl --context hw6 apply -f k8s/user-service/deployment.yaml \
   -f k8s/user-service/ingress.yaml
 kubectl --context hw6 -n otus-msa rollout status deployment/user-service --timeout=5m
 ```
+
+### Приложение через Helm
+
+После шагов «Кластер и образ» и «PostgreSQL» установите [Helm-чарт приложения](helm/user-service). Если в `hw6` уже развёрнуто приложение из манифестов, освободите порт 80 командой `minikube -p hw6 stop` и повторите подготовку для нового профиля, например `hw6-helm`. Укажите его в параметрах `-p`, `--context` и `--kube-context`.
+
+```bash
+helm upgrade --install user-service ./helm/user-service \
+  --kube-context hw6 --namespace otus-msa --wait --timeout 5m
+```
+
+Helm запускает Liquibase Job перед установкой и обновлением приложения. При ошибке миграции вывод доступен через `kubectl --context hw6 -n otus-msa logs job/user-service-migration`. Образ, JDBC URL, имя существующего Secret и настройки Ingress задаются в [values.yaml](helm/user-service/values.yaml).
+
+### Доступ к API
 
 На компьютере, с которого отправляете запросы, добавьте или обновите запись для `arch.homework` в `/etc/hosts`.
 
