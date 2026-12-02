@@ -1,16 +1,20 @@
 # HW6. Инфраструктурные паттерны
 
-User Service пишет JSON в stdout. Fluent Bit собирает логи контейнеров с нод, добавляет метаданные Kubernetes и отправляет записи в ежедневные индексы `fluent-bit-logs-YYYY.MM.DD`. Kibana использует эти индексы для поиска и визуализации.
+REST API пользователей доступен по адресу `http://arch.homework/user-service/api/users`.
 
 ## Установка в Minikube
 
-Понадобятся Docker, Minikube, kubectl, Helm, Maven, JDK 21, curl, jq и OpenSSL. Elasticsearch, Kibana и Fluent Bit устанавливаются в `logging`. Приложение, PostgreSQL и Job миграций устанавливаются в `otus-msa`. Конфигурация Elasticsearch рассчитана на локальный стенд с одним узлом и отключённой аутентификацией.
+Понадобятся Docker, Minikube 1.39 или новее, kubectl, Helm, Maven, JDK 21, curl и OpenSSL.
+
+### Кластер и образ
 
 Выполняйте команды из корня репозитория. Для HW6 используется отдельный профиль Minikube `hw6`. Пример собирает образ для Apple Silicon. Если узел Minikube использует AMD64, передайте `-Djib.from.platforms=linux/amd64`.
 
 ```bash
 minikube start -p hw6 --driver=docker --container-runtime=containerd \
-  --cpus=3 --memory=6144 --keep-context
+  --cpus=3 --memory=6144 --keep-context --ports=127.0.0.1:80:80
+minikube -p hw6 addons enable traefik
+kubectl --context hw6 apply -f k8s/namespaces.yaml
 
 (cd user-service && mvn -DskipTests compile jib:buildTar \
   -Djib.from.image=eclipse-temurin:21-jre \
@@ -20,15 +24,7 @@ minikube start -p hw6 --driver=docker --container-runtime=containerd \
 minikube -p hw6 image load user-service/target/jib-image-hw6.tar
 ```
 
-Создайте оба namespace и установите EFK.
-
-```bash
-kubectl --context hw6 apply -f k8s/namespaces.yaml
-kubectl --context hw6 apply -f k8s/efk
-kubectl --context hw6 -n logging rollout status statefulset/elasticsearch --timeout=10m
-kubectl --context hw6 -n logging rollout status deployment/kibana --timeout=10m
-kubectl --context hw6 -n logging rollout status daemonset/fluent-bit --timeout=10m
-```
+### PostgreSQL и миграции
 
 Создайте Secret один раз при первой установке и установите PostgreSQL из Helm-чарта. Дождитесь завершения миграций перед запуском приложения.
 
@@ -44,23 +40,52 @@ kubectl --context hw6 apply -f k8s/user-service/configmap.yaml
 kubectl --context hw6 apply -f k8s/user-service/migration-job.yaml
 kubectl --context hw6 -n otus-msa wait --for=condition=complete \
   job/user-service-migrations --timeout=5m
-kubectl --context hw6 apply -f k8s/user-service/deployment.yaml
+```
+
+### Приложение и Ingress
+
+После успешного завершения Job примените Deployment, Service и Ingress.
+
+```bash
+kubectl --context hw6 apply -f k8s/user-service/deployment.yaml \
+  -f k8s/user-service/ingress.yaml
 kubectl --context hw6 -n otus-msa rollout status deployment/user-service --timeout=5m
 ```
 
-Для доступа к Kibana откройте выведенный URL. Команда проброса порта приложения выполняется в отдельном терминале.
+На компьютере, с которого отправляете запросы, добавьте или обновите запись для `arch.homework` в `/etc/hosts`.
 
-```bash
-minikube -p hw6 -n logging service kibana --url
-kubectl --context hw6 -n otus-msa port-forward deployment/user-service 18086:8080
+```text
+127.0.0.1 arch.homework
 ```
 
-## Генерация логов
+Если профиль `hw6` был создан без публикации порта 80, запустите `minikube -p hw6 tunnel --bind-address 127.0.0.1` в отдельном терминале на macOS. На Linux используйте в `/etc/hosts` адрес из `minikube -p hw6 ip`.
+
+Запрос списка пользователей через Ingress должен вернуть HTTP `200`.
+
+```bash
+curl -i http://arch.homework/user-service/api/users
+```
+
+## Логирование в Kibana
+
+User Service пишет JSON в stdout. Fluent Bit собирает логи контейнеров с нод, добавляет метаданные Kubernetes и отправляет записи в ежедневные индексы `fluent-bit-logs-YYYY.MM.DD`. Kibana использует эти индексы для поиска и визуализации.
+
+Для демонстрации логирования установите EFK в namespace `logging`. Конфигурация Elasticsearch рассчитана на локальный стенд с одним узлом и отключённой аутентификацией. Для примеров ниже понадобится `jq`.
+
+```bash
+kubectl --context hw6 apply -f k8s/efk
+kubectl --context hw6 -n logging rollout status statefulset/elasticsearch --timeout=10m
+kubectl --context hw6 -n logging rollout status deployment/kibana --timeout=10m
+kubectl --context hw6 -n logging rollout status daemonset/fluent-bit --timeout=10m
+minikube -p hw6 -n logging service kibana --url
+```
+
+### Генерация логов
 
 Выполните CRUD-запросы с синтетическими данными. Операции создания, чтения, обновления и удаления возвращают `200`. GET удалённого пользователя возвращает `404`, POST с пустым объектом возвращает `400`.
 
 ```bash
-API=http://127.0.0.1:18086/user-service/api/users
+API=http://arch.homework/user-service/api/users
 
 USER_ID=$(curl -fsS -H 'Content-Type: application/json' \
   -d '{"email":"log-demo@example.test","firstName":"Log","lastName":"Demo","gender":true}' \
@@ -75,12 +100,18 @@ curl -i "$API/$USER_ID"
 curl -i -H 'Content-Type: application/json' -d '{}' "$API"
 ```
 
-Для проверки `ERROR` временно остановите PostgreSQL в локальном `hw6`. Проброс порта напрямую к поду приложения позволяет получить HTTP `500` даже во время сбоя проверки готовности.
+Для проверки `ERROR` запустите проброс порта напрямую к поду приложения в отдельном терминале. Это позволяет получить HTTP `500` даже во время сбоя проверки готовности.
+
+```bash
+kubectl --context hw6 -n otus-msa port-forward deployment/user-service 18086:8080
+```
+
+Временно остановите PostgreSQL в локальном `hw6`.
 
 ```bash
 kubectl --context hw6 -n otus-msa scale statefulset/user-service-postgres --replicas=0
 kubectl --context hw6 -n otus-msa wait --for=delete pod/user-service-postgres-0 --timeout=2m
-curl -i --max-time 55 "$API"
+curl -i --max-time 55 http://127.0.0.1:18086/user-service/api/users
 kubectl --context hw6 -n otus-msa scale statefulset/user-service-postgres --replicas=1
 kubectl --context hw6 -n otus-msa rollout status statefulset/user-service-postgres --timeout=5m
 curl -i "$API"
@@ -88,7 +119,7 @@ curl -i "$API"
 
 Для записи события остановки приложения воспользуйтесь `kubectl --context hw6 -n otus-msa rollout restart deployment/user-service`.
 
-## Поиск и визуализация в Kibana
+### Поиск и визуализация в Kibana
 
 1. В **Stack Management → Data Views** создайте Data View с шаблоном `fluent-bit-logs-*` и временным полем `@timestamp`.
 2. В **Discover** выберите этот Data View и установите период, включающий проверку. Добавьте колонки `level`, `event`, `http_method`, `http_path`, `user_id` и `kubernetes.pod_name`.
@@ -104,7 +135,7 @@ curl -i "$API"
 | Запуск и завершение миграций | `service: "user-service" AND event: (migration_started OR migration_completed)` |
 | События для скриншотов Discover и Lens | `service: "user-service" AND event: * AND NOT (event: http_request OR http_path: "/actuator/health")` |
 
-### Скриншоты
+#### Скриншоты
 
 - [Data View с шаблоном индексов и временным полем](docs/kibana/data-view.png)
 - [Discover с событиями INFO, WARN и ERROR](docs/kibana/discover.png)
