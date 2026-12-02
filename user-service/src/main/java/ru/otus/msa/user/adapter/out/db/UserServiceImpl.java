@@ -2,17 +2,25 @@ package ru.otus.msa.user.adapter.out.db;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import ru.otus.msa.user.adapter.in.http.dto.RegisterUserRequest;
 import ru.otus.msa.user.adapter.in.http.dto.UserDto;
 import ru.otus.msa.user.adapter.out.db.entity.User;
+import ru.otus.msa.user.adapter.out.db.entity.UserCredentials;
+import ru.otus.msa.user.adapter.out.db.repository.UserCredentialsRepository;
 import ru.otus.msa.user.adapter.out.db.repository.UserRepository;
 import ru.otus.msa.user.application.UserService;
+import ru.otus.msa.user.application.UsernameAlreadyExistsException;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,9 +29,15 @@ import java.util.UUID;
 @Service
 public class UserServiceImpl implements UserService {
 
+    private static final String USERNAME_CONSTRAINT = "uk_user_credentials_username";
+
     private final UserRepository userRepository;
 
+    private final UserCredentialsRepository userCredentialsRepository;
+
     private final RegisterUserMapper registerUserMapper;
+
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     public Page<User> getAll() {
@@ -38,10 +52,24 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public User create(UserDto createUserRequest) {
-        User userEntity = registerUserMapper.map(createUserRequest);
-        User savedUser = userRepository.save(userEntity);
-        logAfterCommit("user_created", savedUser.getId(), "User created");
-        return savedUser;
+        return saveProfile(registerUserMapper.map(createUserRequest));
+    }
+
+    @Override
+    @Transactional
+    public UUID register(RegisterUserRequest request) {
+        String username = request.getUsername().toLowerCase(Locale.ROOT);
+        String passwordHash = passwordEncoder.encode(request.getPassword());
+        User user = saveProfile(registerUserMapper.map(request));
+        try {
+            userCredentialsRepository.saveAndFlush(new UserCredentials(user, username, passwordHash));
+        } catch (DataIntegrityViolationException exception) {
+            if (isUsernameConflict(exception)) {
+                throw new UsernameAlreadyExistsException();
+            }
+            throw exception;
+        }
+        return user.getId();
     }
 
     @Override
@@ -67,6 +95,24 @@ public class UserServiceImpl implements UserService {
             logAfterCommit("user_deleted", id, "User deleted");
         }
         return user;
+    }
+
+    private User saveProfile(User user) {
+        User savedUser = userRepository.save(user);
+        logAfterCommit("user_created", savedUser.getId(), "User created");
+        return savedUser;
+    }
+
+    private boolean isUsernameConflict(DataIntegrityViolationException exception) {
+        if (!(exception.getCause() instanceof ConstraintViolationException violation)) {
+            return false;
+        }
+        String constraintName = violation.getConstraintName();
+        if (constraintName == null) {
+            return false;
+        }
+        String name = constraintName.substring(constraintName.lastIndexOf('.') + 1).strip().toLowerCase(Locale.ROOT);
+        return USERNAME_CONSTRAINT.equals(name) || name.startsWith(USERNAME_CONSTRAINT + "_index_");
     }
 
     private void logAfterCommit(String event, UUID userId, String message) {
