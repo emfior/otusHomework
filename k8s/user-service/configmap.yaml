@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: user-service-config
+  namespace: otus-msa
+data:
+  DB_URL: jdbc:postgresql://user-service-postgres:5432/users
