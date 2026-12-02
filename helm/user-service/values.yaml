@@ -2,17 +2,15 @@ replicaCount: 1
 
 image:
   repository: otus/user-service
-  tag: hw6
+  tag: hw7
   pullPolicy: Never
 
 database:
   url: jdbc:postgresql://user-service-postgres:5432/users
   existingSecret: user-service-db
 
-ingress:
-  enabled: true
-  className: traefik
-  host: arch.homework
+auth:
+  existingSecret: user-service-jwt
 
 resources:
   requests:

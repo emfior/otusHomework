@@ -1,5 +1,5 @@
 apiVersion: v2
 name: user-service
-description: REST API for managing users
+description: Internal API for registration, login, and profiles
 type: application
-version: 0.1.0
+version: 0.2.0

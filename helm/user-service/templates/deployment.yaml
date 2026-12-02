@@ -28,6 +28,11 @@ spec:
             - secretRef:
                 name: {{ required "database.existingSecret must be set" .Values.database.existingSecret }}
           env:
+            - name: AUTH_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "auth.existingSecret must be set" .Values.auth.existingSecret }}
+                  key: AUTH_JWT_SECRET
             - name: SPRING_LIQUIBASE_ENABLED
               value: "false"
           readinessProbe:
