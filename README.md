@@ -60,11 +60,22 @@ kubectl --context hw6 -n otus-msa rollout status deployment/user-service --timeo
 
 Если профиль `hw6` был создан без публикации порта 80, запустите `minikube -p hw6 tunnel --bind-address 127.0.0.1` в отдельном терминале на macOS. На Linux используйте в `/etc/hosts` адрес из `minikube -p hw6 ip`.
 
-Запрос списка пользователей через Ingress должен вернуть HTTP `200`.
+Дождитесь HTTP `200` от Ingress. Сразу после готовности приложения Traefik может вернуть `503`, пока обновляет список эндпоинтов.
 
 ```bash
-curl -i http://arch.homework/user-service/api/users
+curl --fail --include --retry 5 --retry-delay 1 \
+  http://arch.homework/user-service/api/users
 ```
+
+## Проверка CRUD в Newman
+
+Импортируйте [Postman-коллекцию](postman/user-service.postman_collection.json) или запустите её из корня репозитория. Коллекция обращается к `http://arch.homework`, сохраняет UUID из ответа на POST и проверяет, что изменения видны при повторном чтении, а после удаления GET возвращает `404`.
+
+```bash
+newman run postman/user-service.postman_collection.json
+```
+
+[Вывод Newman на `hw6`](docs/newman-hw6.txt) содержит 6 запросов и 11 проверок без ошибок.
 
 ## Логирование в Kibana
 
