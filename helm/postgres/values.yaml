@@ -1,0 +1,25 @@
+fullnameOverride: user-service-postgres
+
+image:
+  tag: "17.12"
+
+settings:
+  existingSecret: user-service-db
+  superuser:
+    secretKey: DB_USERNAME
+  superuserPassword:
+    secretKey: DB_PASSWORD
+
+env:
+  - name: POSTGRES_DB
+    value: users
+
+storage:
+  requestedSize: 1Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi

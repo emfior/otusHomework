@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: user-service-migrations
+  namespace: otus-msa
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app: user-service-migrations
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: user-service
+          image: otus/user-service:hw6
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: user-service-config
+            - secretRef:
+                name: user-service-db
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: migrations
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi

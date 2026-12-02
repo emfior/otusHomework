@@ -1,0 +1,20 @@
+replicaCount: 1
+
+image:
+  repository: otus/user-service
+  tag: hw7
+  pullPolicy: Never
+
+database:
+  url: jdbc:postgresql://user-service-postgres:5432/users
+  existingSecret: user-service-db
+
+auth:
+  existingSecret: user-service-jwt
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 768Mi

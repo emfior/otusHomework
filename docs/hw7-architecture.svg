@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="455" viewBox="0 0 1200 455" role="img" aria-labelledby="title description">
+  <title id="title">HW7. Аутентификация и BFF</title>
+  <desc id="description">Клиент обращается к Traefik по HTTPS. Traefik передаёт запросы в BFF. BFF управляет сессией и передаёт JWT при запросах профиля в user-service, который работает с PostgreSQL.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" viewBox="0 0 8 8">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#52657c"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #0f2139; }
+      .title { font-size: 26px; font-weight: 700; }
+      .label { font-size: 15px; font-weight: 650; }
+      .service { font-size: 19px; font-weight: 700; }
+      .detail { font-size: 14px; fill: #43566e; }
+      .flow { stroke: #52657c; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .node { stroke: #aabbd1; stroke-width: 1.2; fill: #ffffff; }
+    </style>
+  </defs>
+  <rect width="1200" height="455" fill="#ffffff"/>
+  <text x="32" y="46" class="title">HW7 · Аутентификация и BFF</text>
+
+  <rect x="272" y="72" width="901" height="360" rx="16" fill="#f7f9fc" stroke="#b3c2d4"/>
+  <text x="294" y="102" class="label">Minikube · hw7</text>
+  <rect x="545" y="119" width="609" height="298" rx="14" fill="#eaf1f9" stroke="#aabbd1"/>
+  <text x="565" y="146" class="label">namespace · otus-msa</text>
+
+  <rect x="32" y="182" width="177" height="103" rx="12" class="node"/>
+  <text x="50" y="216" class="service">Клиент</text>
+  <text x="50" y="241" class="detail">Браузер / Newman</text>
+  <text x="50" y="262" class="detail">Cookie и CSRF-токен</text>
+
+  <rect x="284" y="182" width="186" height="103" rx="12" class="node"/>
+  <text x="302" y="216" class="service">Traefik</text>
+  <text x="302" y="241" class="detail">Завершение TLS</text>
+  <text x="302" y="262" class="detail">arch.homework</text>
+
+  <rect x="563" y="182" width="208" height="103" rx="12" class="node"/>
+  <text x="581" y="216" class="service">BFF · :8081</text>
+  <text x="581" y="241" class="detail">Сессия с JWT</text>
+  <text x="581" y="262" class="detail">Проверка CSRF</text>
+
+  <rect x="907" y="182" width="224" height="103" rx="12" class="node"/>
+  <text x="925" y="216" class="service">user-service · :8080</text>
+  <text x="925" y="241" class="detail">Argon2id и подпись JWT</text>
+  <text x="925" y="262" class="detail">Проверка владельца</text>
+
+  <rect x="907" y="337" width="224" height="63" rx="12" class="node"/>
+  <text x="925" y="364" class="service">PostgreSQL · :5432</text>
+  <text x="925" y="385" class="detail">Профили и учётные записи</text>
+
+  <path class="flow" d="M209 233 H284"/>
+  <path class="flow" d="M470 233 H563"/>
+  <path class="flow" d="M771 233 H907"/>
+  <path class="flow" d="M1019 285 V337"/>
+
+  <text x="247" y="222" text-anchor="middle" class="detail">HTTPS</text>
+  <text x="509" y="222" text-anchor="middle" class="detail">HTTP /api</text>
+  <text x="839" y="222" text-anchor="middle" class="detail">HTTP /internal</text>
+  <text x="839" y="256" text-anchor="middle" class="detail">JWT для профиля</text>
+  <text x="1031" y="317" class="detail">JDBC</text>
+</svg>
